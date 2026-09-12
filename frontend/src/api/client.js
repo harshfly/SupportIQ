@@ -36,12 +36,27 @@ export async function checkHealth() {
 /**
  * Fetches sample preset tickets from the backend.
  */
-export async function getSampleTickets() {
-  try {
-    const res = await fetch(`${API_URL}/api/sample-tickets`);
-    if (!res.ok) throw new Error("Failed to fetch sample tickets");
-    return res.json();
-  } catch (err) {
-    return null;
+/**
+ * Rewrites drafted response text into a specified tone (empathetic, concise, technical).
+ */
+export async function rewriteTone(responseText, tone, category = null) {
+  const res = await fetch(`${API_URL}/api/rewrite-tone`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({
+      response_text: responseText,
+      tone,
+      category,
+    }),
+  });
+
+  if (!res.ok) {
+    const errorData = await res.json().catch(() => ({}));
+    throw new Error(errorData.detail || `Rewrite failed (${res.status})`);
   }
+
+  return res.json();
 }
+

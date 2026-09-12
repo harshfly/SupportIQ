@@ -1,16 +1,43 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   Check, Copy, Send, Clock, Lightbulb, Tag,
   MessageSquareText, Bot, Layers, Smile, ChevronRight,
+  AlertTriangle, Wand2, Sparkles,
 } from 'lucide-react';
 import PriorityBadge from './PriorityBadge';
+import { rewriteTone } from '../api/client';
 
 export default function ResultCard({ result }) {
   const [copied, setCopied] = useState(false);
   const [replyText, setReplyText] = useState(result?.suggested_response || '');
   const [sent, setSent] = useState(false);
+  const [activeTone, setActiveTone] = useState('default');
+  const [rewritingTone, setRewritingTone] = useState(false);
+  const [escalated, setEscalated] = useState(false);
+
+  useEffect(() => {
+    setReplyText(result?.suggested_response || '');
+    setActiveTone('default');
+    setEscalated(false);
+  }, [result]);
 
   if (!result) return null;
+
+  const handleToneChange = async (tone) => {
+    if (activeTone === tone || rewritingTone) return;
+    setActiveTone(tone);
+    setRewritingTone(true);
+    try {
+      const res = await rewriteTone(replyText || result.suggested_response, tone, result.category);
+      if (res?.rewritten_response) {
+        setReplyText(res.rewritten_response);
+      }
+    } catch (e) {
+      console.error('Tone rewrite failed:', e);
+    } finally {
+      setRewritingTone(false);
+    }
+  };
 
   const handleCopy = async () => {
     try {
@@ -104,6 +131,65 @@ export default function ResultCard({ result }) {
           )}
         </div>
 
+        {/* ── Smart Escalation Alert Banner ─────────────── */}
+        {result.risk_warning && (
+          <div
+            className="rounded-[16px] p-4 mb-6 anim-slide-down border transition-all"
+            style={{
+              background: 'linear-gradient(135deg, rgba(255, 149, 0, 0.08), rgba(255, 59, 48, 0.05))',
+              borderColor: 'rgba(255, 149, 0, 0.25)',
+            }}
+          >
+            <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
+              <div className="flex items-start gap-3 flex-1 min-w-0">
+                <div
+                  className="w-8 h-8 rounded-xl flex items-center justify-center flex-shrink-0 mt-0.5"
+                  style={{ background: 'rgba(255, 149, 0, 0.15)', color: '#ff9500' }}
+                >
+                  <AlertTriangle className="w-4 h-4" />
+                </div>
+                <div className="flex-1 min-w-0">
+                  <div className="flex flex-wrap items-center gap-2 mb-1">
+                    <span className="text-[11px] font-bold text-[#ff9500] uppercase tracking-wide">
+                      Risk Detection & Smart Escalation
+                    </span>
+                    {result.recommended_routing && (
+                      <span
+                        className="text-[10px] font-semibold px-2 py-0.5 rounded-full border"
+                        style={{
+                          background: 'rgba(255, 149, 0, 0.12)',
+                          color: '#ff9500',
+                          borderColor: 'rgba(255, 149, 0, 0.25)',
+                        }}
+                      >
+                        {result.recommended_routing}
+                      </span>
+                    )}
+                  </div>
+                  <p className="text-[12px] leading-relaxed text-[var(--text-secondary)]">
+                    {result.risk_warning}
+                  </p>
+                </div>
+              </div>
+
+              {/* Escalate button */}
+              <button
+                type="button"
+                onClick={() => setEscalated(true)}
+                disabled={escalated}
+                className="self-end sm:self-center flex-shrink-0 text-[11px] font-semibold px-3 py-1.5 rounded-xl border transition-all active:scale-95"
+                style={{
+                  background: escalated ? 'rgba(48, 209, 88, 0.12)' : 'rgba(255, 59, 48, 0.10)',
+                  borderColor: escalated ? 'rgba(48, 209, 88, 0.3)' : 'rgba(255, 59, 48, 0.25)',
+                  color: escalated ? 'var(--low)' : 'var(--urgent)',
+                }}
+              >
+                {escalated ? '✓ Escalated to Lead' : 'Escalate Ticket'}
+              </button>
+            </div>
+          </div>
+        )}
+
         {/* ── Reasoning ─────────────────────────────────── */}
         <div
           className="rounded-[14px] p-4 mb-6"
@@ -141,7 +227,7 @@ export default function ResultCard({ result }) {
 
         {/* ── Drafted Response ──────────────────────────── */}
         <div>
-          <div className="flex items-center justify-between mb-3">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 mb-3">
             <p
               className="text-[11px] font-semibold uppercase tracking-[0.08em] flex items-center gap-2"
               style={{ color: 'var(--text-tertiary)' }}
@@ -149,12 +235,63 @@ export default function ResultCard({ result }) {
               <MessageSquareText className="w-3.5 h-3.5" style={{ color: 'var(--accent)' }} />
               AI-Drafted Response
             </p>
-            <button
-              type="button"
-              onClick={handleCopy}
-              className="btn-ghost"
-              style={{ padding: '5px 12px', fontSize: '11px' }}
-            >
+
+            {/* Tone Selector & Copy Button Bar */}
+            <div className="flex items-center justify-between sm:justify-end gap-2 flex-wrap">
+              <div className="flex items-center gap-1">
+                <span className="text-[10px] font-semibold text-[var(--text-quaternary)] mr-0.5">Tone:</span>
+                <button
+                  type="button"
+                  onClick={() => handleToneChange('empathetic')}
+                  disabled={rewritingTone}
+                  className="text-[11px] font-semibold px-2 py-0.5 rounded-md border transition-all active:scale-95"
+                  style={{
+                    background: activeTone === 'empathetic' ? 'var(--accent-ultra-light)' : 'var(--surface-secondary)',
+                    borderColor: activeTone === 'empathetic' ? 'var(--accent)' : 'var(--border-secondary)',
+                    color: activeTone === 'empathetic' ? 'var(--accent)' : 'var(--text-tertiary)',
+                  }}
+                >
+                  🤝 Empathetic
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleToneChange('concise')}
+                  disabled={rewritingTone}
+                  className="text-[11px] font-semibold px-2 py-0.5 rounded-md border transition-all active:scale-95"
+                  style={{
+                    background: activeTone === 'concise' ? 'var(--accent-ultra-light)' : 'var(--surface-secondary)',
+                    borderColor: activeTone === 'concise' ? 'var(--accent)' : 'var(--border-secondary)',
+                    color: activeTone === 'concise' ? 'var(--accent)' : 'var(--text-tertiary)',
+                  }}
+                >
+                  ⚡ Concise
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleToneChange('technical')}
+                  disabled={rewritingTone}
+                  className="text-[11px] font-semibold px-2 py-0.5 rounded-md border transition-all active:scale-95"
+                  style={{
+                    background: activeTone === 'technical' ? 'var(--accent-ultra-light)' : 'var(--surface-secondary)',
+                    borderColor: activeTone === 'technical' ? 'var(--accent)' : 'var(--border-secondary)',
+                    color: activeTone === 'technical' ? 'var(--accent)' : 'var(--text-tertiary)',
+                  }}
+                >
+                  🛠️ Technical
+                </button>
+                {rewritingTone && (
+                  <span className="text-[10px] text-[var(--accent)] font-medium animate-pulse ml-1">
+                    Rewriting...
+                  </span>
+                )}
+              </div>
+
+              <button
+                type="button"
+                onClick={handleCopy}
+                className="btn-ghost"
+                style={{ padding: '4px 10px', fontSize: '11px' }}
+              >
               {copied ? (
                 <>
                   <Check className="w-3 h-3" style={{ color: 'var(--low)' }} />
@@ -168,8 +305,9 @@ export default function ResultCard({ result }) {
               )}
             </button>
           </div>
+        </div>
 
-          <textarea
+        <textarea
             value={replyText}
             onChange={(e) => setReplyText(e.target.value)}
             rows={4}

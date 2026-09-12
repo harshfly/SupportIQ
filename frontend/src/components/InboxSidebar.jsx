@@ -1,7 +1,7 @@
 import React from 'react';
 import {
   Inbox, CheckCircle2, Clock,
-  ChevronRight, Sparkles,
+  ChevronRight, Sparkles, Plus,
 } from 'lucide-react';
 
 /**
@@ -111,6 +111,7 @@ export default function InboxSidebar({
   analyzedIds,
   onSelectTicket,
   loading,
+  onOpenNewTicket,
 }) {
   const pendingCount = tickets.filter((t) => !analyzedIds.has(t.id)).length;
   const progress = Math.round((analyzedIds.size / tickets.length) * 100);
@@ -130,7 +131,7 @@ export default function InboxSidebar({
         style={{ borderBottom: '1px solid var(--border-secondary)' }}
       >
         <div className="flex items-center justify-between mb-3">
-          <div className="flex items-center gap-2.5">
+          <div className="flex items-center gap-2">
             <span
               className="text-[15px] font-bold tracking-[-0.02em]"
               style={{ color: 'var(--text-primary)' }}
@@ -146,16 +147,34 @@ export default function InboxSidebar({
               </span>
             )}
           </div>
-          <div
-            className="flex items-center gap-1 text-[10px] font-medium px-2 py-1 rounded-md"
-            style={{
-              background: 'var(--bg-secondary)',
-              color: 'var(--text-quaternary)',
-              border: '1px solid var(--border-secondary)',
-            }}
-          >
-            <Clock className="w-2.5 h-2.5" />
-            Newest first
+
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={onOpenNewTicket}
+              className="flex items-center gap-1 text-[11px] font-semibold px-2.5 py-1 rounded-lg border transition-all active:scale-95"
+              style={{
+                background: 'var(--accent-ultra-light)',
+                borderColor: 'var(--accent)',
+                color: 'var(--accent)',
+              }}
+              title="Create or test a custom ticket"
+            >
+              <Plus className="w-3.5 h-3.5" />
+              <span>New</span>
+            </button>
+
+            <div
+              className="hidden xs:flex items-center gap-1 text-[10px] font-medium px-2 py-1 rounded-md"
+              style={{
+                background: 'var(--bg-secondary)',
+                color: 'var(--text-quaternary)',
+                border: '1px solid var(--border-secondary)',
+              }}
+            >
+              <Clock className="w-2.5 h-2.5" />
+              Newest first
+            </div>
           </div>
         </div>
 
