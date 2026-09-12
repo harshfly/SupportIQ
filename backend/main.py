@@ -47,6 +47,34 @@ SAMPLE_TICKETS = [
         "category": "Technical",
         "priority": "High",
         "text": "Our team is getting HTTP 504 Gateway Timeout whenever we query the reporting dashboard since this morning's update. Our entire operations team is blocked."
+    },
+    {
+        "id": "sample-5",
+        "title": "SAML SSO Certificate Mismatch",
+        "category": "Security",
+        "priority": "Urgent",
+        "text": "Our enterprise single sign-on (SSO) integration has broken after updating our Okta signing certificate this morning. All 350 staff members cannot access workflows."
+    },
+    {
+        "id": "sample-6",
+        "title": "Shopify Webhook Delivery Failures",
+        "category": "Technical",
+        "priority": "High",
+        "text": "Roughly 25% of order.created webhooks from Shopify are returning 500 errors or timing out silently during peak flash sales. Customers are being charged without fulfillment."
+    },
+    {
+        "id": "sample-7",
+        "title": "GDPR Deletion Request",
+        "category": "Account",
+        "priority": "Medium",
+        "text": "Pursuant to Article 17 of GDPR, I am formally requesting complete permanent erasure of all personal data, telemetry, and payment records within 30 days."
+    },
+    {
+        "id": "sample-8",
+        "title": "iOS Dark Mode Feature Request",
+        "category": "Feature Request",
+        "priority": "Low",
+        "text": "I would really love to see a dark mode option in the iOS app. The bright white screens are hard on my eyes when using the app at night."
     }
 ]
 
