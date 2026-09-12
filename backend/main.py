@@ -1,0 +1,83 @@
+import os
+from fastapi import FastAPI, HTTPException
+from fastapi.middleware.cors import CORSMiddleware
+from models import TicketRequest, TicketResponse, HealthResponse
+from ai_service import analyze_ticket, get_groq_client, MODEL_NAME
+
+app = FastAPI(
+    title="SupportIQ API",
+    description="AI-powered customer support ticket classification, prioritization, and response generation",
+    version="1.0.0"
+)
+
+# Enable CORS for local Vite dev server and production frontend
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["*"],
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
+SAMPLE_TICKETS = [
+    {
+        "id": "sample-1",
+        "title": "Double Charge on Subscription",
+        "category": "Billing",
+        "priority": "Urgent",
+        "text": "I was charged twice for my subscription this month and no one has responded to my last 3 emails. This is unacceptable, I want a refund NOW."
+    },
+    {
+        "id": "sample-2",
+        "title": "Change Account Email",
+        "category": "Account",
+        "priority": "Low",
+        "text": "Hi, how do I change my account email address? Couldn't find the setting in my user preferences."
+    },
+    {
+        "id": "sample-3",
+        "title": "Potential Security Compromise",
+        "category": "Security",
+        "priority": "Urgent",
+        "text": "URGENT: I think my account was hacked, there are login attempts from a country I've never visited and my payment method was changed without my permission."
+    },
+    {
+        "id": "sample-4",
+        "title": "Database Connection Timeout",
+        "category": "Technical",
+        "priority": "High",
+        "text": "Our team is getting HTTP 504 Gateway Timeout whenever we query the reporting dashboard since this morning's update. Our entire operations team is blocked."
+    }
+]
+
+@app.get("/", response_model=HealthResponse)
+def health_check():
+    client = get_groq_client()
+    return HealthResponse(
+        status="ok",
+        service="SupportIQ Backend",
+        groq_configured=bool(client is not None),
+        model=MODEL_NAME
+    )
+
+@app.get("/api/sample-tickets")
+def get_sample_tickets():
+    return {"samples": SAMPLE_TICKETS}
+
+@app.post("/api/analyze-ticket", response_model=TicketResponse)
+def analyze(req: TicketRequest):
+    if not req.ticket_text or not req.ticket_text.strip():
+        raise HTTPException(status_code=400, detail="Ticket text cannot be empty.")
+    
+    if len(req.ticket_text.strip()) < 5:
+        raise HTTPException(status_code=400, detail="Ticket text is too short to analyze.")
+
+    try:
+        result = analyze_ticket(req.ticket_text)
+        return TicketResponse(**result)
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Ticket analysis encountered an error: {str(e)}")
+
+if __name__ == "__main__":
+    import uvicorn
+    uvicorn.run("main:app", host="0.0.0.0", port=8000, reload=True)
