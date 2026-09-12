@@ -1,0 +1,47 @@
+const API_URL = import.meta.env.VITE_API_URL || "";
+
+/**
+ * Analyzes a customer support ticket text.
+ */
+export async function analyzeTicket(ticketText) {
+  const res = await fetch(`${API_URL}/api/analyze-ticket`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({ ticket_text: ticketText }),
+  });
+
+  if (!res.ok) {
+    const errorData = await res.json().catch(() => ({}));
+    throw new Error(errorData.detail || `Server error (${res.status})`);
+  }
+
+  return res.json();
+}
+
+/**
+ * Checks backend health and Groq configuration status.
+ */
+export async function checkHealth() {
+  try {
+    const res = await fetch(`${API_URL}/`);
+    if (!res.ok) return { status: "error", groq_configured: false };
+    return res.json();
+  } catch (err) {
+    return { status: "offline", groq_configured: false };
+  }
+}
+
+/**
+ * Fetches sample preset tickets from the backend.
+ */
+export async function getSampleTickets() {
+  try {
+    const res = await fetch(`${API_URL}/api/sample-tickets`);
+    if (!res.ok) throw new Error("Failed to fetch sample tickets");
+    return res.json();
+  } catch (err) {
+    return null;
+  }
+}
