@@ -3,6 +3,8 @@ import Navbar from './components/Navbar';
 import InboxSidebar, { INBOX_TICKETS } from './components/InboxSidebar';
 import LoadingState from './components/LoadingState';
 import ResultCard from './components/ResultCard';
+import NewTicketModal from './components/NewTicketModal';
+import AnalyticsDrawer from './components/AnalyticsDrawer';
 import { analyzeTicket, checkHealth } from './api/client';
 import {
   AlertCircle, Inbox, PanelLeftClose, PanelLeft,
@@ -16,12 +18,16 @@ export default function App() {
   const [error, setError] = useState(null);
   const [backendHealth, setBackendHealth] = useState({ status: 'connecting', groq_configured: false });
 
-  // Inbox state
-  const [inboxTickets] = useState(INBOX_TICKETS);
+  // Inbox state (dynamic array so new tickets can be added)
+  const [inboxTickets, setInboxTickets] = useState(INBOX_TICKETS);
   const [selectedTicket, setSelectedTicket] = useState(null);
   const [analyzedIds, setAnalyzedIds] = useState(new Set());
   const [analyzedResults, setAnalyzedResults] = useState(new Map());
-  const [sidebarOpen, setSidebarOpen] = useState(true);
+
+  // Modal & Drawer states
+  const [isNewTicketOpen, setIsNewTicketOpen] = useState(false);
+  const [isAnalyticsOpen, setIsAnalyticsOpen] = useState(false);
+  const [latencyHistory, setLatencyHistory] = useState([185, 210, 195]);
 
   // Default to Light Theme
   const [darkMode, setDarkMode] = useState(() => {
@@ -55,6 +61,9 @@ export default function App() {
     try {
       const data = await analyzeTicket(ticket.body);
       setResult(data);
+      if (data.latency_ms) {
+        setLatencyHistory((prev) => [...prev.slice(-9), data.latency_ms]);
+      }
       setAnalyzedIds((prev) => new Set(prev).add(ticket.id));
       setAnalyzedResults((prev) => new Map(prev).set(ticket.id, data));
     } catch (err) {
@@ -70,6 +79,16 @@ export default function App() {
     setError(null);
     runAnalysis(ticket);
   }, [runAnalysis]);
+
+  // ── Custom ticket created ─────────────────────────────
+  const handleSubmitCustomTicket = (newTicket) => {
+    setInboxTickets((prev) => [newTicket, ...prev]);
+    handleInboxSelect(newTicket);
+  };
+
+  const avgLatency = Math.round(
+    latencyHistory.reduce((a, b) => a + b, 0) / (latencyHistory.length || 1)
+  );
 
   // ── Re-analyze ────────────────────────────────────────
   const handleReAnalyze = () => {
@@ -98,7 +117,11 @@ export default function App() {
       {/* Ambient mesh */}
       <div className="ambient-mesh" />
 
-      <Navbar darkMode={darkMode} setDarkMode={setDarkMode} backendHealth={backendHealth} />
+      <Navbar
+        darkMode={darkMode}
+        setDarkMode={setDarkMode}
+        onOpenAnalytics={() => setIsAnalyticsOpen(true)}
+      />
 
       {/* ══════ App Shell: Responsive Master-Detail Layout ══════════════ */}
       <div className="flex-1 relative z-10 flex overflow-hidden">
@@ -119,6 +142,7 @@ export default function App() {
             analyzedIds={analyzedIds}
             onSelectTicket={handleInboxSelect}
             loading={loading}
+            onOpenNewTicket={() => setIsNewTicketOpen(true)}
           />
         </aside>
 
@@ -339,6 +363,22 @@ export default function App() {
           )}
         </main>
       </div>
+
+      {/* ── Modals & Drawers ───────────────────────────── */}
+      <NewTicketModal
+        isOpen={isNewTicketOpen}
+        onClose={() => setIsNewTicketOpen(false)}
+        onSubmitTicket={handleSubmitCustomTicket}
+      />
+
+      <AnalyticsDrawer
+        isOpen={isAnalyticsOpen}
+        onClose={() => setIsAnalyticsOpen(false)}
+        tickets={inboxTickets}
+        analyzedIds={analyzedIds}
+        analyzedResults={analyzedResults}
+        avgLatencyMs={avgLatency}
+      />
     </div>
   );
 }

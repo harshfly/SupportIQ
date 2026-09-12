@@ -1,8 +1,7 @@
 import React from 'react';
-import { Sparkles, Moon, Sun, Zap, Activity } from 'lucide-react';
+import { Sparkles, Moon, Sun, Zap, Activity, BarChart3 } from 'lucide-react';
 
-export default function Navbar({ darkMode, setDarkMode, backendHealth }) {
-  const isGroqActive = backendHealth?.groq_configured;
+export default function Navbar({ darkMode, setDarkMode, onOpenAnalytics }) {
 
   return (
     <header
@@ -74,6 +73,22 @@ export default function Navbar({ darkMode, setDarkMode, backendHealth }) {
         {/* ── Right: Controls ────────────────────────── */}
         <div className="flex items-center gap-2">
 
+          {/* Analytics Button */}
+          <button
+            type="button"
+            onClick={onOpenAnalytics}
+            aria-label="View Triage Analytics"
+            className="flex items-center gap-1.5 px-2.5 sm:px-3 h-8 sm:h-9 rounded-[10px] text-[11px] sm:text-[12px] font-semibold transition-all duration-200 active:scale-95 hover:opacity-90"
+            style={{
+              background: darkMode ? 'rgba(255, 255, 255, 0.06)' : 'rgba(0, 0, 0, 0.04)',
+              border: `1px solid ${darkMode ? 'rgba(255,255,255,0.08)' : 'rgba(0,0,0,0.06)'}`,
+              color: 'var(--text-secondary)',
+            }}
+            title="Open Triage Analytics & ROI"
+          >
+            <BarChart3 className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-[var(--accent)]" />
+            <span className="hidden xs:inline">Analytics</span>
+          </button>
 
           {/* Theme Toggle */}
           <button
