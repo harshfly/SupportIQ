@@ -1,21 +1,26 @@
 # 🎫 SupportIQ — AI Customer Support Ticket Assistant
 
-> **Instant triage, priority scoring, and draft generation for high-volume customer support teams.**
+> **Instant triage, priority scoring, risk escalation, and draft generation for high-volume customer support teams.**
 
-SupportIQ turns an exhausting 10-minute manual triage process into a 3-second automated workflow. Incoming customer tickets are instantly analyzed, categorized, scored by urgency, and equipped with an empathetic, ready-to-send response draft.
+[![Judges Evaluation Guide](https://img.shields.io/badge/🏆_Judges_Evaluation_Guide-Read_Here-blue?style=for-the-badge)](./JUDGES_EVALUATION_GUIDE.md)
+
+👉 **Judges & Evaluators**: Please read [**JUDGES_EVALUATION_GUIDE.md**](./JUDGES_EVALUATION_GUIDE.md) for architecture diagrams, rubric alignment, and a 5-minute step-by-step interactive test script.
+
+SupportIQ turns an exhausting 10-minute manual triage process into a sub-200ms automated workflow. Incoming customer tickets are instantly analyzed, categorized, scored by urgency, screened for critical security/financial risks, and equipped with a tone-adjustable response draft.
 
 ---
 
 ## 🚀 Live Features
 
-- **Apple HIG-Inspired Aesthetic**: Minimalist, glassmorphic UI with responsive dark/light modes, SF Pro typography, and micro-interactions.
-- **Instant AI Triage**: Returns structured JSON classifying category (`Billing`, `Technical`, `Account`, `Security`, `General`, `Feature Request`), urgency priority (`Urgent`, `High`, `Medium`, `Low`), confidence score, and sentiment.
-- **Automated Response Drafting**: Pre-generates context-aware, empathetic 3–4 sentence customer replies addressing root causes and immediate next steps.
-- **Priority Reasoning Engine**: Explains *why* a ticket was flagged with high or urgent priority for operational transparency.
-- **One-Click Demo Presets**: Includes pre-configured realistic tickets (e.g., duplicate billing dispute, suspicious account compromise, routine email update) for instant presentation testing.
+- **Apple HIG-Inspired Aesthetic**: Minimalist, glassmorphic UI with light mode by default, dark mode toggle, SF Pro typography, and micro-interactions.
+- **Sub-200ms AI Triage Cascade**: Multi-provider resilience across **Groq API** (`qwen/qwen3.8-27b`), **Google Gemini** (`gemini-1.5-flash`), and an **offline deterministic heuristic engine** with in-memory caching.
+- **Smart Escalation & High-Risk Alert Banner**: Automatically flags chargeback threats, regulatory deadlines (GDPR), account compromises, and 504 server outages with tier routing recommendations and 1-click lead escalation.
+- **Dynamic AI Tone Adjuster**: One-click live response rewriting across `🤝 Empathetic`, `⚡ Concise`, and `🛠️ Technical` tones.
+- **Live Triage Analytics & ROI Drawer**: Slide-over drawer tracking real-time hours saved, rolling millisecond latency telemetry, priority distribution, and cascade health status.
+- **Interactive "+ New Ticket" Creator Modal**: Test any custom ticket scenario live or choose from 4 pre-built templates.
+- **15 Enterprise Support Scenarios**: Pre-loaded inbox covering billing, security compromises, Okta SAML cert mismatches, Shopify webhooks, and MFA lockouts.
+- **Full Master-Detail Mobile Responsiveness**: Seamless sliding view transitions on smartphones, tablets, and desktop displays.
 - **Copy & Dispatch Workflow**: Single-click "Copy Draft" and simulated "Send Reply" with real-time feedback and state tracking.
-- **Session Triage History**: Keeps a log of recently triaged tickets to review previous actions during judge evaluation.
-- **Graceful Fallback Safety Net**: Built-in intelligent heuristic triage engine guarantees 100% demo reliability even in offline environments or during API rate limiting.
 
 ---
 
