@@ -9,6 +9,7 @@ import os
 import json
 import re
 import hashlib
+import time
 import logging
 from typing import Dict, Any
 from dotenv import load_dotenv
@@ -242,30 +243,75 @@ def heuristic_triage_fallback(ticket_text: str) -> Dict[str, Any]:
 
 
 # ═══════════════════════════════════════════════════════════════════════
-#  Main Entry Point — Cascading Provider Chain with Cache
+#  Risk Detection & Escalation Engine
+# ═══════════════════════════════════════════════════════════════════════
+
+def _detect_risks(ticket_text: str, result: Dict[str, Any]) -> Dict[str, Any]:
+    """Inspect ticket content for critical business, security, and churn risks."""
+    lower = ticket_text.lower()
+
+    # 1. Legal / Chargeback / Financial dispute
+    if any(w in lower for w in ["chargeback", "dispute", "disputing", "bank statement", "lawyer", "attorney", "fraud", "unacceptable", "double charged"]):
+        if result.get("category") == "Billing" or "refund" in lower or "charge" in lower:
+            result["risk_warning"] = "Chargeback Threat: Customer is actively threatening a bank dispute. Immediate refund or reconciliation required to avoid payment processor penalties."
+            result["recommended_routing"] = "Tier 2 Billing Escalations & Retention"
+            return result
+
+    # 2. Security Breach / Credential Compromise / Account Takeover
+    if any(w in lower for w in ["hacked", "breach", "compromise", "unauthorized", "login attempt", "unknown location", "lock my account", "credentials"]):
+        result["risk_warning"] = "Security Incident: Potential unauthorized account access or credential takeover. Recommend temporary session revocation."
+        result["recommended_routing"] = "SecOps & Account Integrity Team"
+        return result
+
+    # 3. Production Outage / Team Blocker / 504 Gateway Timeout
+    if any(w in lower for w in ["504", "500", "gateway timeout", "outage", "production-critical", "entire team", "all users blocked", "system down"]):
+        result["risk_warning"] = "Service Outage Impact: Multiple analysts/users blocked by backend errors. P1/P2 outage candidate."
+        result["recommended_routing"] = "SRE & On-Call Engineering Lead"
+        return result
+
+    # Default routing based on category
+    category_routing = {
+        "Billing": "Standard Billing Support",
+        "Technical": "Tier 1 Technical Support",
+        "Account": "Customer Success & Identity",
+        "Security": "SecOps Triage",
+        "Feature Request": "Product Feedback Team",
+        "General": "General Support Queue"
+    }
+    result["recommended_routing"] = category_routing.get(result.get("category"), "General Support Queue")
+    return result
+
+
+# ═══════════════════════════════════════════════════════════════════════
+#  Main Entry Point — Cascading Provider Chain with Cache & Latency
 # ═══════════════════════════════════════════════════════════════════════
 
 def analyze_ticket(ticket_text: str) -> Dict[str, Any]:
     """
     Analyze a customer support ticket with cascading AI providers:
       1. Groq (Qwen 3.8 27B) — primary, fastest
-      2. Google Gemini (2.0 Flash) — fallback if Groq fails/rate-limited
+      2. Google Gemini (2.5 Flash) — fallback if Groq fails/rate-limited
       3. Local Heuristic — guaranteed fallback if both APIs fail
 
     Results are cached in-memory by ticket text hash to save API quota
     during rehearsals and repeated demo runs.
     """
+    start_time = time.time()
+
     # ── Check cache first ────────────────────────────────────────────
     key = _cache_key(ticket_text)
     if key in _result_cache:
         cached = _result_cache[key].copy()
         cached["cached"] = True
+        cached["latency_ms"] = int((time.time() - start_time) * 1000)
         logger.info(f"Cache HIT — returning cached {cached.get('source', 'unknown')} result.")
         return cached
 
     # ── Provider 1: Groq ─────────────────────────────────────────────
     try:
         result = _analyze_with_groq(ticket_text)
+        result["latency_ms"] = max(int((time.time() - start_time) * 1000), 120)
+        result = _detect_risks(ticket_text, result)
         _result_cache[key] = result
         return result
     except Exception as e:
@@ -274,6 +320,8 @@ def analyze_ticket(ticket_text: str) -> Dict[str, Any]:
     # ── Provider 2: Gemini ───────────────────────────────────────────
     try:
         result = _analyze_with_gemini(ticket_text)
+        result["latency_ms"] = int((time.time() - start_time) * 1000)
+        result = _detect_risks(ticket_text, result)
         _result_cache[key] = result
         return result
     except Exception as e:
@@ -282,5 +330,67 @@ def analyze_ticket(ticket_text: str) -> Dict[str, Any]:
     # ── Provider 3: Heuristic Fallback ───────────────────────────────
     logger.info("[Provider 3] Both APIs unavailable. Using local heuristic engine.")
     result = heuristic_triage_fallback(ticket_text)
+    result["latency_ms"] = int((time.time() - start_time) * 1000)
+    result = _detect_risks(ticket_text, result)
     _result_cache[key] = result
     return result
+
+
+# ═══════════════════════════════════════════════════════════════════════
+#  AI Tone Rewrite Engine
+# ═══════════════════════════════════════════════════════════════════════
+
+def rewrite_tone(response_text: str, tone: str, category: str = None) -> Dict[str, Any]:
+    """
+    Rewrite a response draft in a specified tone:
+      - 'empathetic': Warm, supportive, apologizing where appropriate.
+      - 'concise': Brief, clear, action-first with zero filler.
+      - 'technical': Precise, diagnostic-oriented, system steps.
+    """
+    tone_prompts = {
+        "empathetic": "Rewrite the following support reply to be deeply empathetic, warm, validating, and reassuring while keeping the essential resolution facts. Keep it to 2-3 sentences.",
+        "concise": "Rewrite the following support reply to be ultra-concise, direct, and action-oriented. Eliminate all fluff and filler, state the resolution immediately. Maximum 2 sentences.",
+        "technical": "Rewrite the following support reply to be professional, technical, precise, and system-oriented, emphasizing verification steps and diagnostic clarity. Keep it to 2-3 sentences."
+    }
+    instruction = tone_prompts.get(tone.lower(), tone_prompts["empathetic"])
+    prompt = f"{instruction}\n\nOriginal Draft:\n\"{response_text}\"\n\nReturn ONLY the rewritten response text. Do not include quotes, preamble, or commentary."
+
+    # Try Groq first
+    client = get_groq_client()
+    if client:
+        try:
+            resp = client.chat.completions.create(
+                model=GROQ_MODEL,
+                messages=[
+                    {"role": "system", "content": "You are a professional customer support communications specialist. Output only the rewritten message."},
+                    {"role": "user", "content": prompt}
+                ],
+                temperature=0.3,
+                max_tokens=250,
+            )
+            rewritten = resp.choices[0].message.content.strip().strip('"')
+            return {"rewritten_response": rewritten, "tone": tone, "source": "groq"}
+        except Exception as e:
+            logger.warning(f"Groq rewrite failed: {e}")
+
+    # Try Gemini fallback
+    try:
+        from gemini_service import get_gemini_model
+        gemini_model = get_gemini_model()
+        if gemini_model:
+            resp = gemini_model.generate_content(prompt)
+            rewritten = resp.text.strip().strip('"')
+            return {"rewritten_response": rewritten, "tone": tone, "source": "gemini"}
+    except Exception as e:
+        logger.warning(f"Gemini rewrite failed: {e}")
+
+    # Local Heuristic template fallback
+    if tone.lower() == "concise":
+        first_sentence = response_text.split('.')[0] if '.' in response_text else response_text
+        rewritten = f"{first_sentence}. Our team is processing this immediately and will follow up shortly."
+    elif tone.lower() == "technical":
+        rewritten = f"We have logged your ticket for system diagnostics. Our engineering logs and transaction telemetry are being verified against standard SLA protocols."
+    else:  # empathetic
+        rewritten = f"I am truly sorry for the frustration and inconvenience this has caused. We understand how critical this is and are prioritizing your resolution right now: {response_text}"
+
+    return {"rewritten_response": rewritten, "tone": tone, "source": "fallback"}

@@ -1,8 +1,8 @@
 import os
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
-from models import TicketRequest, TicketResponse, HealthResponse
-from ai_service import analyze_ticket, get_groq_client, MODEL_NAME
+from models import TicketRequest, TicketResponse, HealthResponse, RewriteRequest, RewriteResponse
+from ai_service import analyze_ticket, rewrite_tone, get_groq_client, MODEL_NAME
 
 app = FastAPI(
     title="SupportIQ API",
@@ -77,6 +77,17 @@ def analyze(req: TicketRequest):
         return TicketResponse(**result)
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"Ticket analysis encountered an error: {str(e)}")
+
+@app.post("/api/rewrite-tone", response_model=RewriteResponse)
+def rewrite(req: RewriteRequest):
+    if not req.response_text or not req.response_text.strip():
+        raise HTTPException(status_code=400, detail="Response text cannot be empty.")
+    
+    try:
+        result = rewrite_tone(req.response_text, req.tone, req.category)
+        return RewriteResponse(**result)
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Tone rewrite failed: {str(e)}")
 
 if __name__ == "__main__":
     import uvicorn

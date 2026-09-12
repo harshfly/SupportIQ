@@ -15,9 +15,23 @@ class TicketResponse(BaseModel):
     tags: Optional[List[str]] = Field(default_factory=list, description="Extracted keywords or topics")
     source: Optional[str] = Field("groq", description="AI provider: groq, gemini, or fallback")
     cached: Optional[bool] = Field(False, description="True if result served from in-memory cache")
+    risk_warning: Optional[str] = Field(None, description="Proactive risk alert (e.g. Chargeback threat, security breach, outage)")
+    recommended_routing: Optional[str] = Field(None, description="Recommended escalation tier or department")
+    latency_ms: Optional[int] = Field(None, description="End-to-end AI inference latency in milliseconds")
+
+class RewriteRequest(BaseModel):
+    response_text: str = Field(..., description="The drafted response to be rewritten")
+    tone: str = Field(..., description="Target tone: empathetic, concise, or technical")
+    category: Optional[str] = Field(None, description="Optional ticket category context")
+
+class RewriteResponse(BaseModel):
+    rewritten_response: str
+    tone: str
+    source: Optional[str] = "groq"
 
 class HealthResponse(BaseModel):
     status: str
     service: str
     groq_configured: bool
     model: str
+
