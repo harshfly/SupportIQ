@@ -1,8 +1,21 @@
 import os
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
-from models import TicketRequest, TicketResponse, HealthResponse, RewriteRequest, RewriteResponse
+from models import (
+    TicketRequest,
+    TicketResponse,
+    HealthResponse,
+    RewriteRequest,
+    RewriteResponse,
+    KnowledgeQuestionRequest,
+    KnowledgeAnswerResponse,
+)
 from ai_service import analyze_ticket, rewrite_tone, get_groq_client, MODEL_NAME
+from rag_service import (
+    RagGenerationError,
+    RagProviderUnavailable,
+    answer_document_question,
+)
 
 app = FastAPI(
     title="SupportIQ API",
@@ -117,6 +130,15 @@ def rewrite(req: RewriteRequest):
         return RewriteResponse(**result)
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"Tone rewrite failed: {str(e)}")
+
+@app.post("/api/knowledge/answer", response_model=KnowledgeAnswerResponse)
+def answer_knowledge_question(req: KnowledgeQuestionRequest):
+    try:
+        return answer_document_question(req.question)
+    except RagProviderUnavailable as e:
+        raise HTTPException(status_code=503, detail=str(e)) from e
+    except RagGenerationError as e:
+        raise HTTPException(status_code=502, detail=str(e)) from e
 
 if __name__ == "__main__":
     import uvicorn

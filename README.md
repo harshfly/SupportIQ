@@ -13,7 +13,7 @@ SupportIQ turns an exhausting 10-minute manual triage process into a sub-200ms a
 ## 🚀 Live Features
 
 - **Apple HIG-Inspired Aesthetic**: Minimalist, glassmorphic UI with light mode by default, dark mode toggle, SF Pro typography, and micro-interactions.
-- **Sub-200ms AI Triage Cascade**: Multi-provider resilience across **Groq API** (`qwen/qwen3.8-27b`), **Google Gemini** (`gemini-1.5-flash`), and an **offline deterministic heuristic engine** with in-memory caching.
+- **AI Triage Cascade**: Multi-provider resilience across **Groq API** (`qwen/qwen3.8-27b`), **Google Gemini** (`gemini-2.5-flash`), and an **offline deterministic heuristic engine** with in-memory caching.
 - **Smart Escalation & High-Risk Alert Banner**: Automatically flags chargeback threats, regulatory deadlines (GDPR), account compromises, and 504 server outages with tier routing recommendations and 1-click lead escalation.
 - **Dynamic AI Tone Adjuster**: One-click live response rewriting across `🤝 Empathetic`, `⚡ Concise`, and `🛠️ Technical` tones.
 - **Live Triage Analytics & ROI Drawer**: Slide-over drawer tracking real-time hours saved, rolling millisecond latency telemetry, priority distribution, and cascade health status.
@@ -31,8 +31,36 @@ SupportIQ turns an exhausting 10-minute manual triage process into a sub-200ms a
 | **Frontend** | **React (Vite) + Tailwind CSS** | Ultra-fast build times, glassmorphism, responsive mobile-first architecture |
 | **Icons** | **Lucide React** | Clean, minimalist iconography matching Apple interface standards |
 | **Backend** | **FastAPI (Python 3.12)** | Async architecture, strict Pydantic type safety, high throughput |
-| **AI Model** | **Groq API (`llama-3.3-70b-versatile`)** | Sub-second inference latency, top-tier reasoning, generous free tier |
+| **AI Models** | **Groq-hosted Qwen 3.8 27B + Google Gemini 2.5 Flash** | Primary and fallback LLM providers for ticket analysis and response rewriting |
 | **Theme** | **Tailwind + Apple Design Tokens** | Native SF Pro font stack, backdrop blurs, semantic color palettes |
+
+---
+
+## 💼 Technical Highlights
+
+- Built an **AI-powered customer support ticket triage** application that classifies ticket category, priority, sentiment, and risk, then generates a suggested response.
+- Integrated **Groq-hosted Qwen** and **Google Gemini** with a provider fallback chain and a deterministic, keyword-based local fallback.
+- Used **prompt engineering** and structured JSON output to produce consistent ticket analysis, including reasoning, tags, and estimated resolution time.
+- Added **SHA-256-keyed in-memory caching** to reuse results for repeated ticket text and reduce duplicate model API calls.
+- Built a **standalone retrieval-augmented generation (RAG)** endpoint using BM25 lexical search over repository documentation and Groq-grounded answers with source citations; it is separate from ticket triage.
+- Developed **FastAPI REST APIs** with Pydantic response models and a **React, JavaScript, Vite, and Tailwind CSS** frontend.
+- Implemented AI-assisted response tone rewriting for empathetic, concise, and technical replies.
+
+---
+
+## 📚 Standalone RAG Knowledge API
+
+The knowledge-answer endpoint is a separate feature and does not change the ticket-triage flow. It ranks curated documentation snippets derived from the repository README and judges guide with BM25, passes the top matches to Groq-hosted Qwen, and returns a grounded answer with source references. If retrieval finds no relevant snippets, it returns that result without calling the LLM. Update `backend/knowledge_base.py` to add or edit indexed knowledge.
+
+Set `GROQ_API_KEY` in `backend/.env`, start the backend, then ask a question:
+
+```bash
+curl -X POST http://localhost:8000/api/knowledge/answer \
+  -H "Content-Type: application/json" \
+  -d '{"question":"Which AI providers does SupportIQ use?"}'
+```
+
+The response contains the answer, provider/model, and the retrieved documentation sources. This implementation uses lexical BM25 retrieval; it does not use embeddings or a vector database.
 
 ---
 
@@ -61,10 +89,11 @@ Strict priority rules:
 - Priority is LOW for simple 'how-to' questions, feedback, or minor feature requests.
 ```
 
-### Why Groq + Llama 3.3 70B?
-- **Speed**: Triage decisions take ~400ms on Groq's LPU inference engine compared to 2–5s on traditional cloud providers.
-- **Reliability**: Structured JSON output ensures frontend cards render cleanly with zero parsing failures.
-- **Cost**: 100% free tier access with no credit card requirement.
+### Provider Cascade and Output Design
+- **Primary provider**: Groq-hosted Qwen (`qwen/qwen3.8-27b`) analyzes tickets and rewrites responses.
+- **Fallbacks**: Google Gemini (`gemini-2.5-flash`) is tried when Groq is unavailable; a local keyword-based heuristic keeps ticket triage available when both providers fail.
+- **Structured output**: Prompts request a defined JSON shape, and FastAPI response models provide typed API responses.
+- **Caching**: Normalized ticket text is hashed with SHA-256 for in-memory result caching.
 
 ---
 
@@ -95,4 +124,4 @@ Frontend will be live at: `http://localhost:5173`
 
 ## 🎯 Demo Narrative (30-Second Pitch)
 
-> *"Support teams drown in unsorted, high-volume tickets while angry customers wait for answers. SupportIQ solves this: in under 3 seconds, it reads any incoming message, identifies whether it's an urgent security risk or a routine billing question, explains why, and drafts an empathetic, ready-to-send reply. Built with FastAPI and Groq's ultra-fast Llama 3.3, it turns a 10-minute triage bottleneck into a 3-second automated workflow."*
+> *"Support teams drown in unsorted, high-volume tickets while angry customers wait for answers. SupportIQ solves this: in under 3 seconds, it reads any incoming message, identifies whether it's an urgent security risk or a routine billing question, explains why, and drafts an empathetic, ready-to-send reply. Built with FastAPI and Groq-hosted Qwen 3.8 27B, it turns a 10-minute triage bottleneck into a 3-second automated workflow."*

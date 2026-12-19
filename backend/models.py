@@ -35,3 +35,18 @@ class HealthResponse(BaseModel):
     groq_configured: bool
     model: str
 
+class KnowledgeQuestionRequest(BaseModel):
+    question: str = Field(..., min_length=3, max_length=1000)
+
+class KnowledgeSource(BaseModel):
+    id: str
+    title: str
+    source: str
+    score: float
+
+class KnowledgeAnswerResponse(BaseModel):
+    answer: str
+    sources: List[KnowledgeSource]
+    provider: str
+    model: Optional[str] = None
+
