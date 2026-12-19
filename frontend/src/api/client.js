@@ -25,7 +25,7 @@ export async function analyzeTicket(ticketText) {
  */
 export async function checkHealth() {
   try {
-    const res = await fetch(`${API_URL}/`);
+    const res = await fetch(`${API_URL}/api/health`);
     if (!res.ok) return { status: "error", groq_configured: false };
     return res.json();
   } catch (err) {

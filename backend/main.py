@@ -79,6 +79,7 @@ SAMPLE_TICKETS = [
 ]
 
 @app.get("/", response_model=HealthResponse)
+@app.get("/api/health", response_model=HealthResponse)
 def health_check():
     client = get_groq_client()
     return HealthResponse(
